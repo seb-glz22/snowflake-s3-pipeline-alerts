@@ -311,10 +311,10 @@ a:hover {
 }
 
 .lead {
-  max-width: 68ch;
+  max-width: 100%;
   font-size: 1.05rem;
   color: var(--slate-ink);
-  margin: 0 0 16px;
+  margin: 0 0 18px;
 }
 
 .prose {
@@ -335,15 +335,15 @@ a:hover {
 .hero h1 {
   margin: 0 0 14px;
   font-family: var(--font-display);
-  font-size: clamp(1.9rem, 3.6vw, 2.7rem);
+  font-size: clamp(1.9rem, 3.2vw, 2.55rem);
   line-height: 1.15;
   letter-spacing: -0.025em;
-  max-width: 24ch;
+  max-width: 100%;
   color: #ffffff;
 }
 
 .hero-sub {
-  max-width: 64ch;
+  max-width: 100%;
   font-size: 1.06rem;
   color: #d6e4f0;
   margin: 0 0 26px;
@@ -355,6 +355,11 @@ a:hover {
   border-radius: var(--radius-lg);
   padding: 14px;
   margin-bottom: 22px;
+}
+
+.hero-diagram-frame svg {
+  width: 100%;
+  height: auto;
 }
 
 .dual-strip {
