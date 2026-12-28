@@ -1,7 +1,8 @@
 <p align="center">
   <a href="../README.md">← Resumen Ejecutivo (README)</a> ·
   <a href="../taller/enunciado-practica-snowflake-2.md">Enunciado del Taller</a> ·
-  <strong>Documentación Zero-Black-Box (ES)</strong>
+  <strong>Documentación Zero-Black-Box (ES)</strong> ·
+  <a href="https://seb-glz22.github.io/snowflake-s3-pipeline-alerts/">Guía Interactiva Web</a>
 </p>
 
 # Documentación Zero-Black-Box: Pipeline Snowflake ↔ AWS S3 y Sistema de Alertas por Email
@@ -455,7 +456,8 @@ Aunque el taller use un catálogo de ciudades, el patrón **Amazon S3 ↔ Snowfl
 <p align="center">
   <a href="../README.md">← Resumen Ejecutivo (README)</a> ·
   <a href="../taller/enunciado-practica-snowflake-2.md">Enunciado del Taller</a> ·
-  <strong>Documentación Zero-Black-Box (ES)</strong>
+  <strong>Documentación Zero-Black-Box (ES)</strong> ·
+  <a href="https://seb-glz22.github.io/snowflake-s3-pipeline-alerts/">Guía Interactiva Web</a>
 </p>
 
 

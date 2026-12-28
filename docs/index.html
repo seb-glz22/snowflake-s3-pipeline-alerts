@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Puerto Logístico en la Nube · Guía Interactiva Snowflake ↔ AWS S3</title>
+  <meta name="description" content="Guía visual interactiva Zero-Black-Box para entender AWS IAM, External Stages, Parquet, Snowpipe, Streams, Tasks, Procedures y Alertas por Email en Snowflake.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Top Structural Header with viewport-pinned far-left Creator Anchor -->
+  <header class="site-header">
+    <a class="creator-anchor" href="#creador">who made this?</a>
+    <div class="header-inner">
+      <a class="brand" href="#puerto">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20M4.93 7.93l14.14 8.14M19.07 7.93L4.93 16.07"/>
+          </svg>
+        </span>
+        <span>Puerto Cloud · Snowflake ↔ S3</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Secciones principales">
+        <a href="#aduana">Aduana IAM</a>
+        <a href="#cimientos">Cimientos</a>
+        <a href="#motores">Motores</a>
+        <a href="#alertas">Alertas</a>
+        <a href="#criterio">Criterio</a>
+      </nav>
+
+      <div class="doc-actions">
+        <a class="btn-doc btn-doc-primary" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/blob/main/papers/documentacion-zero-black-box.md" target="_blank" rel="noopener">Zero-Black-Box (ES)</a>
+        <a class="btn-doc" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/blob/main/taller/enunciado-practica-snowflake-2.md" target="_blank" rel="noopener">Enunciado</a>
+        <a class="btn-doc" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts" target="_blank" rel="noopener">Repo · SQL</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. HERO + SIGNATURE ANIMATED METAPHOR -->
+    <section id="puerto" class="hero">
+      <div class="container">
+        <h1>Entiende Snowflake, AWS S3 e IAM como un puerto logístico en la nube</h1>
+        <p class="hero-sub">
+          Esta guía visual acompaña tu lectura de la <strong>Documentación Zero-Black-Box</strong> (antes para fijar el mapa mental, durante para ver cómo encajan los permisos y herramientas, o después como repaso de bolsillo). No es un examen ni un muro de código: explica <em>qué es cada pieza, qué necesita y qué entrega</em>.
+        </p>
+
+        <div class="hero-diagram-frame">
+          <svg viewBox="0 0 960 285" width="960" height="285" role="img" aria-label="Diagrama animado del Puerto Logístico en la Nube: contenedores Parquet entrando y saliendo entre Amazon S3 y Snowflake con vigilancia de la Torre de Alertas">
+            <defs>
+              <marker id="hBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284C7"/>
+              </marker>
+              <marker id="hAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+              </marker>
+              <marker id="hRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#D92D20"/>
+              </marker>
+            </defs>
+
+            <!-- Background Blueprint Grid -->
+            <rect x="0" y="0" width="960" height="285" rx="10" fill="#F8FAFC"/>
+
+            <!-- S3 Warehouse -->
+            <rect x="18" y="24" width="186" height="226" rx="10" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+            <rect x="18" y="24" width="186" height="32" rx="10" fill="#D97706"/>
+            <rect x="18" y="44" width="186" height="12" fill="#D97706"/>
+            <text x="111" y="45" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#FFFFFF">AMAZON S3</text>
+            <text x="111" y="75" text-anchor="middle" font-family="Consolas, monospace" font-size="10.2" fill="#92400E">cities-workshop/</text>
+            <rect x="30" y="88" width="162" height="62" rx="7" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.4"/>
+            <text x="40" y="106" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#0C1B2E">input/</text>
+            <text x="40" y="123" font-family="Consolas, monospace" font-size="10" fill="#334E68">cities.parquet</text>
+            <text x="40" y="139" font-family="Consolas, monospace" font-size="10" fill="#334E68">country_annotation</text>
+            <rect x="30" y="166" width="162" height="66" rx="7" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.4"/>
+            <text x="40" y="185" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#0C1B2E">exports/</text>
+            <text x="40" y="203" font-family="Consolas, monospace" font-size="10" fill="#334E68">cities_es.parquet</text>
+            <text x="40" y="219" font-family="Consolas, monospace" font-size="10" fill="#334E68">cities_co.parquet</text>
+
+            <!-- Inbound & Outbound Tracks -->
+            <line x1="204" y1="118" x2="522" y2="118" stroke="#0284C7" stroke-width="2.6" marker-end="url(#hBlue)"/>
+            <line x1="526" y1="198" x2="208" y2="198" stroke="#D97706" stroke-width="2.6" marker-end="url(#hAmber)"/>
+
+            <!-- IAM Customs + Stage Pier overlay on tracks -->
+            <rect x="278" y="24" width="174" height="226" rx="10" fill="rgba(255,255,255,0.92)" stroke="#4A607A" stroke-width="2" stroke-dasharray="6 4"/>
+            <text x="365" y="45" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11.5" font-weight="700" fill="#0C1B2E">ADUANA + MUELLE</text>
+
+            <rect x="292" y="56" width="146" height="44" rx="7" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
+            <text x="365" y="75" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#0369A1">AWS IAM (1 R/W)</text>
+            <text x="365" y="91" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="#1E2F42">List · Get · Put · Del</text>
+
+            <rect x="292" y="132" width="146" height="48" rx="7" fill="#0C1B2E" stroke="#0284C7" stroke-width="1.8"/>
+            <text x="365" y="152" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#7DD3FC">@STG_S3_CITIES</text>
+            <text x="365" y="169" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="10" fill="#E2ECF5">1 Stage bidireccional</text>
+
+            <text x="365" y="232" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="#4A607A">FF_PARQUET / FF_CSV</text>
+
+            <!-- Animated Inbound Container -->
+            <g class="packet-in">
+              <rect x="210" y="106" width="54" height="24" rx="5" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.5"/>
+              <text x="237" y="122" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" font-weight="700" fill="#FFFFFF">.parquet</text>
+            </g>
+
+            <!-- Animated Outbound Container -->
+            <g class="packet-out">
+              <rect x="466" y="186" width="54" height="24" rx="5" fill="#D97706" stroke="#FFFFFF" stroke-width="1.5"/>
+              <text x="493" y="202" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" font-weight="700" fill="#FFFFFF">export</text>
+            </g>
+
+            <!-- Snowflake Plant -->
+            <rect x="526" y="24" width="212" height="226" rx="10" fill="#F0F9FF" stroke="#0284C7" stroke-width="2"/>
+            <rect x="526" y="24" width="212" height="32" rx="10" fill="#0284C7"/>
+            <rect x="526" y="44" width="212" height="12" fill="#0284C7"/>
+            <text x="632" y="45" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#FFFFFF">SNOWFLAKE</text>
+            <text x="632" y="74" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#0369A1">COMPUTE_WH · CITIES_PIPELINE</text>
+
+            <rect x="540" y="86" width="184" height="64" rx="7" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="1.4"/>
+            <text x="550" y="104" font-family="Segoe UI, sans-serif" font-size="10.8" font-weight="700" fill="#0C1B2E">Almacenamiento + Orden</text>
+            <text x="550" y="121" font-family="Consolas, monospace" font-size="9.8" fill="#334E68">CITIES (CLUSTER BY)</text>
+            <text x="550" y="138" font-family="Consolas, monospace" font-size="9.8" fill="#334E68">VIEW · TRANSIENT · CLONE</text>
+
+            <rect x="540" y="164" width="184" height="72" rx="7" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="1.4"/>
+            <text x="550" y="182" font-family="Segoe UI, sans-serif" font-size="10.8" font-weight="700" fill="#0C1B2E">Cintas de Automatización</text>
+            <text x="550" y="199" font-family="Consolas, monospace" font-size="9.8" fill="#334E68">PIPE · STREAM · TASK</text>
+            <text x="550" y="216" font-family="Consolas, monospace" font-size="9.8" fill="#334E68">SP_EXPORT_CITIES_TO_S3</text>
+            <text x="550" y="229" font-family="Segoe UI, sans-serif" font-size="9.2" fill="#4A607A">(log en PIPELINE_ERROR_LOG)</text>
+
+            <!-- Telemetry to Alert Tower -->
+            <path d="M 738 198 L 762 198 L 762 128 L 778 128" fill="none" stroke="#D92D20" stroke-width="2.2" stroke-dasharray="5 3" marker-end="url(#hRed)"/>
+
+            <!-- Alert Tower -->
+            <rect x="782" y="24" width="160" height="226" rx="10" fill="#FEF2F2" stroke="#D92D20" stroke-width="2"/>
+            <rect x="782" y="24" width="160" height="32" rx="10" fill="#D92D20"/>
+            <rect x="782" y="44" width="160" height="12" fill="#D92D20"/>
+            <text x="862" y="45" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">TORRE ALERTAS</text>
+            <circle class="tower-beacon" cx="924" cy="40" r="5" fill="#FEF08A"/>
+
+            <rect x="794" y="76" width="136" height="72" rx="7" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.4"/>
+            <text x="862" y="95" text-anchor="middle" font-family="Consolas, monospace" font-size="9.8" font-weight="700" fill="#991B1B">V_PIPELINE_FAILURES</text>
+            <text x="862" y="113" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9.8" fill="#334E68">TASK_HISTORY</text>
+            <text x="862" y="127" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9.8" fill="#334E68">COPY_HISTORY</text>
+            <text x="862" y="141" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9.8" fill="#334E68">ERROR_LOG</text>
+
+            <rect x="794" y="166" width="136" height="68" rx="7" fill="#FFFFFF" stroke="#D92D20" stroke-width="1.4"/>
+            <text x="862" y="185" text-anchor="middle" font-family="Consolas, monospace" font-size="9.6" font-weight="700" fill="#991B1B">CREATE ALERT</text>
+            <text x="862" y="203" text-anchor="middle" font-family="Consolas, monospace" font-size="9.5" fill="#0369A1">NI_EMAIL_ALERTS</text>
+            <text x="862" y="221" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9.8" font-weight="700" fill="#D92D20">Email automático</text>
+
+            <text x="480" y="272" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" fill="#4A607A">
+              Flujo completo: carga desde S3 en Parquet, exportación desde Snowflake hacia S3 y vigilancia en tiempo real de Pipes, Tasks y Procedures.
+            </text>
+          </svg>
+        </div>
+
+        <div class="dual-strip">
+          <div class="dual-box">
+            <h3>La analogía del puerto</h3>
+            <p><strong>S3</strong> es el almacén portuario donde reposan los contenedores; <strong>IAM</strong> es la aduana que revisa pases; el <strong>Stage</strong> es el muelle de carga y descarga; el <strong>Warehouse</strong> son las grúas que pagas solo mientras trabajan, y <strong>Alert</strong> es la torre de control con sirena por correo.</p>
+          </div>
+          <div class="dual-box amber-title">
+            <h3>Qué ocurre realmente bajo el capó</h3>
+            <p>En este taller simplificamos el enlace a <strong>1 política IAM R/W</strong> y <strong>1 único External Stage</strong> (<code>@STG_S3_CITIES</code>) para cubrir los dos requisitos del ejercicio sin código superfluo, dejando lista la evolución a producción con <code>STORAGE INTEGRATION</code> y mínimo privilegio.</p>
+          </div>
+        </div>
+
+        <div class="fact-bar">
+          <span><strong>Dataset real:</strong> <code>cities.parquet</code> (148,061 filas · 5.70 MiB, -55% vs CSV)</span>
+          <span><strong>Complemento:</strong> <code>country_annotation.parquet</code> (219 países)</span>
+          <span><strong>Higiene verificada:</strong> 48 ciudades de Namibia (<code>'NA'</code>) intactas</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. INTERACTIVE IAM CUSTOMS GATE (SIMULATOR #1) -->
+    <section id="aduana" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>La aduana AWS IAM: qué abre cada permiso</h2>
+          <a class="deep-link" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/blob/main/papers/documentacion-zero-black-box.md#capítulo-2--aws-s3-e-iam-la-aduana-y-nuestra-política-única-rw" target="_blank" rel="noopener">Profundizar · Cap. 2 (Zero-Black-Box)</a>
+        </div>
+
+        <p class="lead">
+          En AWS todo nace cerrado (<em>implicit deny</em>). Una política JSON responde cuatro preguntas: <code>Effect</code> (deja pasar o bloquea), <code>Action</code> (qué verbos permite), <code>Resource</code> (qué bucket o carpeta) y <code>Condition</code> (candado adicional por prefijo). El tropiezo más común es olvidar que S3 exige <strong>dos reglas distintas</strong>: una sobre el bucket sin barra (<code>arn:aws:s3:::&lt;bucket&gt;</code>) para listar, y otra sobre los archivos (<code>.../cities-workshop/*</code>) para leer o escribir.
+        </p>
+
+        <div class="mode-switch" role="group" aria-label="Comparar modelo de taller y modelo de producción">
+          <button type="button" class="mode-btn" id="mode-taller" aria-pressed="true">Modelo Taller (1 Política R/W · 1 Stage)</button>
+          <button type="button" class="mode-btn" id="mode-prod" aria-pressed="false">Modelo Producción (2 Stages RO/RW · IAM Role)</button>
+        </div>
+
+        <div id="iam-mode-banner" class="mode-banner" aria-live="polite">
+          <strong>Atajo de taller activo:</strong> 1 usuario IAM con <code>pol-s3-snowflake-rw.json</code> y claves temporales alimenta un único Stage (<code>@STG_S3_CITIES</code>) para leer <code>input/</code> y escribir <code>exports/</code>.
+        </div>
+
+        <div class="iam-layout">
+          <div class="panel-box">
+            <h3>Activa o desactiva permisos en la política JSON</h3>
+            <p class="prose">Prueba quitar cualquiera de los 4 permisos y observa al instante qué operación de Snowflake rebota en la aduana y por qué.</p>
+
+            <div class="perm-grid">
+              <button type="button" class="perm-toggle" data-perm="list" aria-pressed="true">
+                <span class="perm-meta">
+                  <span class="perm-name">s3:ListBucket + GetBucketLocation</span>
+                  <span class="perm-scope">Regla 1 · Recurso bucket sin /* · Condition s3:prefix</span>
+                </span>
+                <span class="pill-state pill-on">ALLOW</span>
+              </button>
+
+              <button type="button" class="perm-toggle" data-perm="get" aria-pressed="true">
+                <span class="perm-meta">
+                  <span class="perm-name">s3:GetObject + GetObjectVersion</span>
+                  <span class="perm-scope">Regla 2 · Recurso .../cities-workshop/*</span>
+                </span>
+                <span class="pill-state pill-on">ALLOW</span>
+              </button>
+
+              <button type="button" class="perm-toggle" data-perm="put" aria-pressed="true">
+                <span class="perm-meta">
+                  <span class="perm-name">s3:PutObject</span>
+                  <span class="perm-scope">Regla 2 · Recurso .../cities-workshop/*</span>
+                </span>
+                <span class="pill-state pill-on">ALLOW</span>
+              </button>
+
+              <button type="button" class="perm-toggle" data-perm="delete" aria-pressed="true">
+                <span class="perm-meta">
+                  <span class="perm-name">s3:DeleteObject</span>
+                  <span class="perm-scope">Regla 2 · Recurso .../cities-workshop/*</span>
+                </span>
+                <span class="pill-state pill-on">ALLOW</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <h3>Respuesta en vivo de Snowflake frente a S3</h3>
+            <p class="prose">Cada sentencia requiere un permiso exacto en el bloque correcto; si falta, AWS responde <code>Access Denied</code>.</p>
+
+            <div class="cmd-results" id="iam-results" aria-live="polite">
+              <!-- Populated by app.js -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. FOUR FOUNDATIONAL PLATES (NON-REPETITIVE VISUAL FORMATS) -->
+    <section id="cimientos" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Los cimientos de Snowflake: qué es cada pieza y por qué importa</h2>
+          <a class="deep-link" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/blob/main/papers/documentacion-zero-black-box.md#capítulo-3--la-caja-de-herramientas-de-snowflake-qué-es-qué-necesita-y-qué-entrega" target="_blank" rel="noopener">Profundizar · Cap. 3 (Zero-Black-Box)</a>
+        </div>
+
+        <p class="lead">
+          Antes de automatizar nada, cuatro piezas sostienen casi todo el rendimiento y la simplicidad del pipeline: el <strong>External Stage</strong>, el <strong>File Format Parquet</strong>, la <strong>Clusterización</strong> y saber cuándo elegir <strong>View, Transient Table o Zero-Copy Clone</strong>.
+        </p>
+
+        <div class="plate-stack">
+          <!-- Plate A: Stage + Parquet Bidirectional Cutaway -->
+          <article class="plate plate-split">
+            <div>
+              <h3>External Stage + File Format Parquet: el muelle con etiqueta</h3>
+              <p class="prose">
+                Un <strong>External Stage</strong> (<code>@STG_S3_CITIES</code>) no guarda copias de tus archivos: es un puntero nombrado hacia tu carpeta S3. Combinado con <code>FF_PARQUET</code>, permite que la misma puerta sirva para cargar y descargar sin definir esquemas manualmente.
+              </p>
+              <ul class="qa-mini">
+                <li><strong>Qué necesita:</strong> URL S3 + credenciales o <code>STORAGE INTEGRATION</code> + formato de archivo.</li>
+                <li><strong>Al entrar (S3 → Snowflake):</strong> <code>MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE</code> empareja columnas por nombre automáticamente.</li>
+                <li class="warn"><strong>Al salir (Snowflake → S3):</strong> incluye siempre <code>HEADER = TRUE</code> y <code>SINGLE = TRUE</code>; sin <code>HEADER = TRUE</code>, tus columnas salen bautizadas como <code>_COL_0</code>, <code>_COL_1</code>.</li>
+              </ul>
+            </div>
+
+            <div>
+              <svg viewBox="0 0 520 260" width="520" height="260" role="img" aria-label="Esquema del muelle External Stage bidireccional en formato Parquet">
+                <rect x="4" y="4" width="512" height="252" rx="10" fill="#F8FAFC" stroke="#CFDbe6" stroke-width="1.6"/>
+                <rect x="20" y="20" width="480" height="34" rx="7" fill="#0C1B2E"/>
+                <text x="260" y="42" text-anchor="middle" font-family="Consolas, monospace" font-size="12" font-weight="700" fill="#7DD3FC">@STG_S3_CITIES · Muelle Bidireccional (Parquet Snappy)</text>
+
+                <!-- Inbound row -->
+                <rect x="20" y="70" width="480" height="78" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
+                <text x="34" y="92" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#0369A1">ENTRADA: COPY INTO CITIES FROM @STG_S3_CITIES/input/cities.parquet</text>
+                <text x="34" y="112" font-family="Consolas, monospace" font-size="10.8" fill="#0C1B2E">MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE · ON_ERROR = 'ABORT_STATEMENT'</text>
+                <text x="34" y="132" font-family="Segoe UI, sans-serif" font-size="11" fill="#334E68">Entrega: 148,061 filas tipadas sin mapear $1:columna a mano.</text>
+
+                <!-- Outbound row -->
+                <rect x="20" y="162" width="480" height="78" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+                <text x="34" y="184" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#92400E">SALIDA: COPY INTO @STG_S3_CITIES/exports/cities_es.parquet FROM (...)</text>
+                <text x="34" y="204" font-family="Consolas, monospace" font-size="10.8" fill="#0C1B2E">HEADER = TRUE · SINGLE = TRUE · OVERWRITE = TRUE</text>
+                <text x="34" y="224" font-family="Segoe UI, sans-serif" font-size="11" fill="#78350F">Entrega: 1 único .parquet con nombres reales (evita _COL_0, _COL_1).</text>
+              </svg>
+            </div>
+          </article>
+
+          <!-- Plate B: Cluster By Cutaway (Colored Marker Boxes vs UPPER Trap) -->
+          <article class="plate plate-split">
+            <div>
+              <svg viewBox="0 0 520 265" width="520" height="265" role="img" aria-label="Comparativa visual de Cluster By: micro-partition pruning frente a la trampa de usar UPPER en el filtro">
+                <rect x="4" y="4" width="512" height="257" rx="10" fill="#F8FAFC" stroke="#CFDbe6" stroke-width="1.6"/>
+
+                <!-- Good pruning -->
+                <text x="22" y="30" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#065F46">Con CLUSTER BY (country_code) + WHERE country_code = 'ES'</text>
+                <rect x="22" y="40" width="70" height="52" rx="6" fill="#E2E8F0" stroke="#94A3B8"/>
+                <text x="57" y="70" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#64748B">AF–BR</text>
+
+                <rect x="102" y="40" width="70" height="52" rx="6" fill="#E2E8F0" stroke="#94A3B8"/>
+                <text x="137" y="70" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#64748B">CA–DE</text>
+
+                <rect x="182" y="40" width="70" height="52" rx="6" fill="#D1FAE5" stroke="#0F9D58" stroke-width="2.4"/>
+                <text x="217" y="64" text-anchor="middle" font-family="Consolas, monospace" font-size="12" font-weight="700" fill="#065F46">ES</text>
+                <text x="217" y="81" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9.5" font-weight="700" fill="#065F46">LEÍDA</text>
+
+                <rect x="262" y="40" width="70" height="52" rx="6" fill="#E2E8F0" stroke="#94A3B8"/>
+                <text x="297" y="70" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#64748B">FR–IT</text>
+
+                <rect x="342" y="40" width="70" height="52" rx="6" fill="#E2E8F0" stroke="#94A3B8"/>
+                <text x="377" y="70" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#64748B">JP–NA</text>
+
+                <rect x="422" y="40" width="76" height="52" rx="6" fill="#E2E8F0" stroke="#94A3B8"/>
+                <text x="460" y="70" text-anchor="middle" font-family="Consolas, monospace" font-size="11" fill="#64748B">US–ZW</text>
+                <text x="22" y="112" font-family="Segoe UI, sans-serif" font-size="11" fill="#065F46">Snowflake abre solo 1 de 6 cajas (poda de micro-particiones).</text>
+
+                <line x1="22" y1="128" x2="498" y2="128" stroke="#CBD5E1" stroke-dasharray="4 3"/>
+
+                <!-- Bad UPPER trap -->
+                <text x="22" y="152" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#991B1B">Trampa común: WHERE UPPER(country_code) = 'ES'</text>
+                <rect x="22" y="162" width="70" height="52" rx="6" fill="#FEE2E2" stroke="#D92D20" stroke-width="1.8"/>
+                <text x="57" y="192" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#991B1B">ESCANEADA</text>
+                <rect x="102" y="162" width="70" height="52" rx="6" fill="#FEE2E2" stroke="#D92D20" stroke-width="1.8"/>
+                <text x="137" y="192" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#991B1B">ESCANEADA</text>
+                <rect x="182" y="162" width="70" height="52" rx="6" fill="#FEE2E2" stroke="#D92D20" stroke-width="1.8"/>
+                <text x="217" y="192" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#991B1B">ESCANEADA</text>
+                <rect x="262" y="162" width="70" height="52" rx="6" fill="#FEE2E2" stroke="#D92D20" stroke-width="1.8"/>
+                <text x="297" y="192" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#991B1B">ESCANEADA</text>
+                <rect x="342" y="162" width="70" height="52" rx="6" fill="#FEE2E2" stroke="#D92D20" stroke-width="1.8"/>
+                <text x="377" y="192" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#991B1B">ESCANEADA</text>
+                <rect x="422" y="162" width="76" height="52" rx="6" fill="#FEE2E2" stroke="#D92D20" stroke-width="1.8"/>
+                <text x="460" y="192" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#991B1B">ESCANEADA</text>
+                <text x="22" y="234" font-family="Segoe UI, sans-serif" font-size="11" fill="#991B1B">Envolver la columna con UPPER() obliga a abrir las 6 cajas igualmente.</text>
+              </svg>
+            </div>
+
+            <div>
+              <h3>Clusterización (<code>CLUSTER BY</code>): cajas ordenadas por color</h3>
+              <p class="prose">
+                Snowflake almacena tus filas en bloques internos llamados <strong>micro-particiones</strong>. Al definir <code>CLUSTER BY (country_code)</code> sobre <code>CITIES</code>, ordenas las cajas por país para que el motor pueda saltarse bloques enteros sin leerlos (<em>micro-partition pruning</em>).
+              </p>
+              <ul class="qa-mini">
+                <li><strong>Qué entrega:</strong> consultas más rápidas y menos tiempo de <code>COMPUTE_WH</code> facturado.</li>
+                <li class="warn"><strong>Regla práctica:</strong> filtra directo sobre la columna (<code>WHERE country_code = 'ES'</code>). Si aplicas una función como <code>UPPER(country_code)</code>, anulas la ventaja del orden interno.</li>
+              </ul>
+            </div>
+          </article>
+
+          <!-- Plate C: View vs Transient vs Zero-Copy Clone -->
+          <article class="plate">
+            <h3>View vs. Transient Table vs. Zero-Copy Clone: elegir sin desperdiciar disco</h3>
+            <p class="prose">
+              En Snowflake no hace falta duplicar tablas físicas para cada necesidad. Las tres piezas del script <code>02_ingesta_y_objetos_base.sql</code> resuelven tres problemas distintos:
+            </p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Herramienta y objeto del repo</th>
+                    <th>Qué es</th>
+                    <th>Espacio extra en disco</th>
+                    <th>Time Travel / Fail-safe</th>
+                    <th>Para qué usarla</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>View</strong><br><code>V_CITIES_ENRICHED</code></td>
+                    <td>Consulta SQL guardada (<code>CITIES LEFT JOIN COUNTRY_ANNOTATION</code>).</td>
+                    <td><strong>0 bytes</strong><div class="meter"><div class="meter-fill zero"></div></div></td>
+                    <td>No aplica (recalcula al leer)</td>
+                    <td>Datos siempre actualizados sin ocupar almacenamiento adicional.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Transient Table</strong><br><code>T_CITIES_ES</code></td>
+                    <td>Tabla física ligera sin red de seguridad larga.</td>
+                    <td><strong>Sí (materializada)</strong><div class="meter"><div class="meter-fill full"></div></div></td>
+                    <td>0–1 día / 0 días Fail-safe</td>
+                    <td>Tablas intermedias o cortes rápidos fáciles de regenerar a menor coste.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Zero-Copy Clone</strong><br><code>CITIES_BACKUP_CLONE</code></td>
+                    <td>Copia instantánea por punteros de metadatos.</td>
+                    <td><strong>0 bytes al crear</strong><div class="meter"><div class="meter-fill zero"></div></div></td>
+                    <td>Hereda de la tabla origen</td>
+                    <td>Respaldos instantáneos antes de probar cambios sin duplicar gigabytes.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FOUR AUTOMATION GEARS (INTERACTIVE INSPECTOR) -->
+    <section id="motores" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Los 4 motores de automatización: quién dispara qué</h2>
+          <a class="deep-link" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/blob/main/papers/documentacion-zero-black-box.md#33-los-cuatro-motores-de-automatización-quién-dispara-qué" target="_blank" rel="noopener">Profundizar · Cap. 3.3 (Zero-Black-Box)</a>
+        </div>
+
+        <p class="lead">
+          Es muy fácil mezclar <strong>Snowpipe</strong>, <strong>Stream</strong>, <strong>Task</strong> y <strong>Stored Procedure</strong>. Selecciona cualquiera de los cuatro engranajes para inspeccionar su ficha completa: <em>qué es, cómo se utiliza, qué necesita, qué entrega y cuándo NO usarlo</em>.
+        </p>
+
+        <div class="gear-rail" role="tablist" aria-label="Motores de automatización en Snowflake">
+          <button type="button" class="gear-btn" role="tab" data-gear="pipe" aria-selected="true">
+            <span class="gear-title">1. Snowpipe</span>
+            <span class="gear-obj">PIPE_CITIES_PARQUET</span>
+          </button>
+          <button type="button" class="gear-btn" role="tab" data-gear="stream" aria-selected="false">
+            <span class="gear-title">2. Stream (CDC)</span>
+            <span class="gear-obj">STREAM_CITIES_NEW</span>
+          </button>
+          <button type="button" class="gear-btn" role="tab" data-gear="task" aria-selected="false">
+            <span class="gear-title">3. Task</span>
+            <span class="gear-obj">TASK_REFRESH_CITIES_ES</span>
+          </button>
+          <button type="button" class="gear-btn" role="tab" data-gear="proc" aria-selected="false">
+            <span class="gear-title">4. Stored Procedure</span>
+            <span class="gear-obj">SP_EXPORT_CITIES_TO_S3</span>
+          </button>
+        </div>
+
+        <div class="gear-inspector" id="gear-panel" role="tabpanel" aria-live="polite">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ALERT TOWER SIMULATOR (#2, CAUSE-AND-EFFECT, ZERO GRADING) -->
+    <section id="alertas" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>La torre de control: alertas por email en tiempo real</h2>
+          <a class="deep-link" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/blob/main/papers/documentacion-zero-black-box.md#capítulo-5--parte-2-del-taller-la-torre-de-control-y-alertas-por-email-sql04-y-sql05" target="_blank" rel="noopener">Profundizar · Cap. 5 (Zero-Black-Box)</a>
+        </div>
+
+        <p class="lead">
+          Para vigilar <strong>Snowpipes, Tasks y Procedures</strong> sin esperar las 2 horas de latencia de <code>ACCOUNT_USAGE</code>, nuestra vista unificada <code>V_PIPELINE_FAILURES</code> combina metadatos en tiempo real de <code>INFORMATION_SCHEMA</code> con la caja negra <code>PIPELINE_ERROR_LOG</code>. Dispara cualquiera de los 4 escenarios y observa qué sensor reacciona y qué correo redacta <code>ALERT_PIPELINE_FAILURES</code>.
+        </p>
+
+        <div class="scenario-bar" role="group" aria-label="Escenarios reales de la torre de alertas">
+          <button type="button" class="scenario-btn" data-scenario="ok" aria-pressed="true">Escenario 1: Exportación exitosa</button>
+          <button type="button" class="scenario-btn" data-scenario="proc" aria-pressed="false">Escenario 2: Fallo en Procedure</button>
+          <button type="button" class="scenario-btn" data-scenario="task" aria-pressed="false">Escenario 3: Fallo en Task (1/0)</button>
+          <button type="button" class="scenario-btn" data-scenario="pipe" aria-pressed="false">Escenario 4: Fallo en Snowpipe</button>
+        </div>
+
+        <div class="alert-grid">
+          <div class="panel-box">
+            <h3>Trazado en vivo dentro de la Torre</h3>
+            <svg id="alert-svg" viewBox="0 0 540 310" width="540" height="310" role="img" aria-label="Diagrama interactivo de sensores de alerta en Snowflake">
+              <defs>
+                <marker id="aRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#D92D20"/>
+                </marker>
+                <marker id="aMute" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+                </marker>
+              </defs>
+              <rect x="2" y="2" width="536" height="306" rx="10" fill="#F8FAFC" stroke="#CFDbe6" stroke-width="1.5"/>
+
+              <!-- Sensor Boxes -->
+              <rect id="node-task" x="18" y="24" width="184" height="62" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8"/>
+              <text x="30" y="48" font-family="Segoe UI, sans-serif" font-size="11.5" font-weight="700" fill="#0C1B2E">Sensor Tasks</text>
+              <text x="30" y="68" font-family="Consolas, monospace" font-size="9.6" fill="#4A607A">TASK_HISTORY (FAILED)</text>
+
+              <rect id="node-pipe" x="18" y="106" width="184" height="62" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8"/>
+              <text x="30" y="130" font-family="Segoe UI, sans-serif" font-size="11.5" font-weight="700" fill="#0C1B2E">Sensor Snowpipes</text>
+              <text x="30" y="150" font-family="Consolas, monospace" font-size="9.6" fill="#4A607A">COPY_HISTORY (LOAD_FAILED)</text>
+
+              <rect id="node-proc" x="18" y="188" width="184" height="62" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8"/>
+              <text x="30" y="212" font-family="Segoe UI, sans-serif" font-size="11.5" font-weight="700" fill="#0C1B2E">Sensor Procedures</text>
+              <text x="30" y="232" font-family="Consolas, monospace" font-size="9.6" fill="#4A607A">PIPELINE_ERROR_LOG</text>
+
+              <!-- Lines -->
+              <path id="line-task" d="M 202 55 L 228 55 L 228 125 L 246 125" fill="none" stroke="#94A3B8" stroke-width="2" marker-end="url(#aMute)"/>
+              <line id="line-pipe" x1="202" y1="137" x2="246" y2="137" stroke="#94A3B8" stroke-width="2" marker-end="url(#aMute)"/>
+              <path id="line-proc" d="M 202 219 L 228 219 L 228 149 L 246 149" fill="none" stroke="#94A3B8" stroke-width="2" marker-end="url(#aMute)"/>
+
+              <!-- Unified View -->
+              <rect id="node-view" x="250" y="88" width="128" height="98" rx="9" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2"/>
+              <text x="314" y="116" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#0C1B2E">V_PIPELINE_</text>
+              <text x="314" y="131" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#0C1B2E">FAILURES</text>
+              <text id="view-count" x="314" y="158" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="700" fill="#065F46">0 filas</text>
+
+              <line id="line-alert" x1="378" y1="137" x2="404" y2="137" stroke="#94A3B8" stroke-width="2.2" marker-end="url(#aMute)"/>
+
+              <!-- Alert Box -->
+              <rect id="node-alert" x="408" y="88" width="114" height="98" rx="9" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2"/>
+              <text x="465" y="116" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#0C1B2E">ALERT +</text>
+              <text x="465" y="131" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#0C1B2E">EMAIL</text>
+              <text id="alert-state" x="465" y="158" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#065F46">EN REPOSO</text>
+
+              <text id="svg-caption" x="270" y="284" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11" fill="#334E68">
+                Sin errores recientes: IF (EXISTS (...)) es FALSE y no se envía correo.
+              </text>
+            </svg>
+          </div>
+
+          <div class="email-preview" aria-live="polite">
+            <div class="email-bar">
+              <span>Salida de <code>NI_EMAIL_ALERTS</code></span>
+              <span id="email-badge" class="email-status silent">SIN CORREO</span>
+            </div>
+            <div class="email-meta">
+              <div><strong>Para:</strong> <span id="email-to">&lt;tu-correo-verificado@ejemplo.com&gt;</span></div>
+              <div><strong>Asunto:</strong> <span id="email-subject">(No se dispara envío)</span></div>
+            </div>
+            <pre id="email-body" class="email-body"></pre>
+            <div id="email-foot" class="email-foot"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. 100%-VISIBLE JUDGMENT TRAFFIC LIGHT & DOORWAY CARDS -->
+    <section id="criterio" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Semáforo de criterio y puertas a la documentación completa</h2>
+          <a class="deep-link" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/blob/main/papers/documentacion-zero-black-box.md#capítulo-7--buenas-prácticas-de-producción-y-oportunidades-de-negocio" target="_blank" rel="noopener">Profundizar · Cap. 7 (Zero-Black-Box)</a>
+        </div>
+
+        <div class="traffic-grid">
+          <div class="traffic-col red">
+            <h3>Innegociable desde el día 1</h3>
+            <ul>
+              <li>Nunca subir <code>AWS_KEY_ID</code>, <code>AWS_SECRET_KEY</code> ni nombres de buckets reales a Git.</li>
+              <li>Ejecutar siempre <code>SUSPEND</code> sobre Tasks, Alerts y <code>COMPUTE_WH</code> al terminar tus pruebas.</li>
+              <li>Declarar las dos reglas en IAM: bucket sin <code>/*</code> para <code>ListBucket</code> y prefijo con <code>/*</code> para objetos.</li>
+            </ul>
+          </div>
+
+          <div class="traffic-col amber">
+            <h3>Conviene saber al defender el proyecto</h3>
+            <ul>
+              <li><code>INFORMATION_SCHEMA</code> detecta fallos en tiempo real (~0 s); <code>ACCOUNT_USAGE</code> tiene hasta 2 h de lag.</li>
+              <li>Incluir <code>HEADER = TRUE</code> al exportar Parquet y filtrar sin envolver <code>country_code</code> en <code>UPPER()</code>.</li>
+              <li>Verificar tu correo en Snowsight Profile antes de probar <code>SYSTEM$SEND_EMAIL</code>.</li>
+            </ul>
+          </div>
+
+          <div class="traffic-col green">
+            <h3>Salto a producción y negocio</h3>
+            <ul>
+              <li>Cambiar claves estáticas por <code>STORAGE INTEGRATION</code> + <code>IAM Role</code> con <code>sts:ExternalId</code>.</li>
+              <li>Separar dos Stages bajo mínimo privilegio (ingesta <code>RO</code> vs. exportación <code>RW</code>) y usar un rol dedicado.</li>
+              <li>Reutilizar el patrón para entregas a clientes/BI, <em>Zero-Copy Data Sharing</em> y alertas FinOps.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="doorway-grid">
+          <a class="doorway-card" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/blob/main/papers/documentacion-zero-black-box.md" target="_blank" rel="noopener">
+            <strong>Documentación Zero-Black-Box (ES)</strong>
+            <span>Los 8 capítulos completos con checkpoints, primeros auxilios de 8 errores reales y glosario bilingüe.</span>
+          </a>
+          <a class="doorway-card" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/tree/main/sql" target="_blank" rel="noopener">
+            <strong>Scripts SQL paso a paso (01 a 05)</strong>
+            <span>Sentencias limpias y ejecutables tanto a mano en Snowsight como por un agente, listas para replicar.</span>
+          </a>
+          <a class="doorway-card" href="https://github.com/seb-glz22/snowflake-s3-pipeline-alerts/blob/main/papers/documentacion-zero-black-box.md#capítulo-6--primeros-auxilios-errores-reales-traducidos-a-lenguaje-humano" target="_blank" rel="noopener">
+            <strong>Guía de Primeros Auxilios (Cap. 6)</strong>
+            <span>Traduce errores secos de Snowsight y AWS a causas claras con soluciones verificadas en 1 minuto.</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Color-Matched Creator Footer (Canonical Zero-Black-Box Formula) -->
+  <footer id="creador" class="site-footer">
+    <div class="footer-inner">
+      <p class="footer-headline">
+        Made with ♥ by <a href="https://antigravity.google/docs/getting-started/?tab=cli" target="_blank" rel="noopener">agy</a> &amp; Sebastian
+      </p>
+      <p class="footer-note">
+        Creado bajo la metodología <strong>Documentación Zero-Black-Box</strong>: empatía humana para que cualquier persona pueda entender cómo conectar AWS S3, IAM y Snowflake con alertas automáticas por email sin cajas negras.
+      </p>
+      <div class="social-kit" aria-label="Canales profesionales">
+        <a class="social-btn" href="https://www.linkedin.com/in/sebastianjago/" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>
+          LinkedIn
+        </a>
+        <a class="social-btn" href="https://github.com/seb-glz22" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/></svg>
+          GitHub
+        </a>
+        <a class="social-btn" href="https://t.me/seb_93i" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+          Telegram
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 # Snowflake ↔ AWS S3 Pipeline & Email Alerts (`cities`)
 
-[![Enunciado del Taller](https://img.shields.io/badge/Taller-Pr%C3%A1ctica%20Snowflake%202-0284C7?style=flat-square&labelColor=0F1E36)](taller/enunciado-practica-snowflake-2.md)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Gu%C3%ADa%20Interactiva%20Web-0284C7?style=flat-square&labelColor=0F1E36)](https://seb-glz22.github.io/snowflake-s3-pipeline-alerts/)
 [![Documentación Zero-Black-Box](https://img.shields.io/badge/Documentaci%C3%B3n%20(ES)-Zero--Black--Box-6D28D9?style=flat-square&labelColor=0F1E36)](papers/documentacion-zero-black-box.md)
+[![Enunciado del Taller](https://img.shields.io/badge/Taller-Pr%C3%A1ctica%20Snowflake%202-D97706?style=flat-square&labelColor=0F1E36)](taller/enunciado-practica-snowflake-2.md)
 
 Proyecto práctico y simplificado de **ingeniería de datos en la nube con Snowflake y Amazon S3** basado en el dataset global de ciudades (`cities.parquet` · `148,061` filas y `country_annotation.parquet` · `219` filas).
 
@@ -38,7 +39,11 @@ Resuelve de forma directa y reproducible —tanto para una persona en **Snowsigh
 │   └── 05_pruebas_verificacion.sql                # Pruebas end-to-end y pausa de costes (SUSPEND)
 ├── papers/
 │   └── documentacion-zero-black-box.md            # Documentación Zero-Black-Box completa (8 capítulos + 5 SVG)
-└── docs/                                          # Guía Interactiva Web para GitHub Pages (pendiente)
+└── docs/                                          # Guía Interactiva Web estática lista para GitHub Pages (/docs)
+    ├── .nojekyll
+    ├── index.html
+    ├── styles.css
+    └── app.js
 ```
 
 ---
