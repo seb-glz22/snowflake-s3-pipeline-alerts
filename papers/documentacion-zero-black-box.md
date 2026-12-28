@@ -149,3 +149,211 @@ Es muy común mezclar *Snowpipe*, *Stream*, *Task* y *Stored Procedure*. Este ma
 > - **Ahorro sin complejidad:** usa `VIEW` si no necesitas materializar, `TRANSIENT TABLE` para derivados recreables y `CLONE` para respaldos instantáneos sin duplicar gigabytes.
 > - **Cuatro engranajes que no compiten entre sí:** `Snowpipe` ingesta archivos desde S3, `Stream` marca qué filas cambiaron, `Task` orquesta cuándo ejecutar y `Stored Procedure` encapsula lógica parametrizable con captura de errores.
 
+---
+
+## Capítulo 4 · Parte 1 del taller: recorrido guiado S3 ↔ Snowflake (`sql/01` a `sql/03`)
+
+Este recorrido cubre de principio a fin la **primera mitad del enunciado** (*cargar el dataset en Snowflake y copiar datos desde una tabla de Snowflake hacia un bucket de S3*). Todos los scripts son autocontenidos y puedes ejecutarlos bloque a bloque en Snowsight o mediante un agente.
+
+### Hito 1 · Preparar AWS S3, IAM y abrir el muelle único (`sql/01_setup_y_stage_s3.sql`)
+
+**Qué estás haciendo realmente:** subir los dos `.parquet` limpios del repositorio a tu bucket S3, darle llave de acceso a un usuario IAM mediante [`aws/pol-s3-snowflake-rw.json`](../aws/pol-s3-snowflake-rw.json) y crear el único *External Stage* (`@STG_S3_CITIES`) que usaremos en todo el proyecto.
+
+1. Sube [`data/cities.parquet`](../data/cities.parquet) y [`data/country_annotation.parquet`](../data/country_annotation.parquet) a la ruta `s3://<TU-BUCKET-S3>/cities-workshop/input/`.
+2. En AWS IAM, crea una política pegando [`aws/pol-s3-snowflake-rw.json`](../aws/pol-s3-snowflake-rw.json) (sustituyendo `<TU-BUCKET-S3>`), asígnasela a un usuario IAM dedicado y genera sus *Access Keys* temporales.
+3. Sustituye `<TU-BUCKET-S3>`, `<TU_AWS_KEY_ID>` y `<TU_AWS_SECRET_KEY>` en [`sql/01_setup_y_stage_s3.sql`](../sql/01_setup_y_stage_s3.sql) y ejecútalo en Snowsight:
+
+```sql
+CREATE OR REPLACE STAGE STG_S3_CITIES
+    URL = 's3://<TU-BUCKET-S3>/cities-workshop/'
+    CREDENTIALS = (
+        AWS_KEY_ID     = '<TU_AWS_KEY_ID>'
+        AWS_SECRET_KEY = '<TU_AWS_SECRET_KEY>'
+    )
+    FILE_FORMAT = FF_PARQUET
+    DIRECTORY   = (ENABLE = TRUE);
+
+LIST @STG_S3_CITIES/input/;
+```
+
+**Por qué este paso existe:** declarar `FILE_FORMAT = FF_PARQUET` y `DIRECTORY = (ENABLE = TRUE)` en el propio Stage simplifica los comandos siguientes y activa el índice de archivos del bucket dentro de Snowflake.
+
+**✓ CHECKPOINT 1:** `LIST @STG_S3_CITIES/input/` devuelve exactamente 2 rutas `s3://...` (`cities.parquet` y `country_annotation.parquet`) sin errores de acceso.
+
+---
+
+### Hito 2 · Ingestar Parquet en Snowflake y desplegar objetos base (`sql/02_ingesta_y_objetos_base.sql`)
+
+**Qué estás haciendo realmente:** crear las tablas `CITIES` (clusterizada por `country_code`) y `COUNTRY_ANNOTATION`, cargar los dos `.parquet` desde S3 y levantar la vista enriquecida, la tabla `TRANSIENT`, el clon *Zero-Copy*, el `SNOWPIPE`, el `STREAM` y la `TASK` (en pausa).
+
+La pieza central de [`sql/02_ingesta_y_objetos_base.sql`](../sql/02_ingesta_y_objetos_base.sql) es la carga nativa de Parquet por nombre de columna:
+
+```sql
+COPY INTO CITIES
+FROM @STG_S3_CITIES/input/cities.parquet
+FILE_FORMAT          = (FORMAT_NAME = 'FF_PARQUET')
+MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE
+ON_ERROR             = 'ABORT_STATEMENT';
+```
+
+**Por qué estas dos cláusulas importan:**
+- **`MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE`:** evita escribir un `SELECT $1:id::NUMBER, $1:name::VARCHAR...` propenso a errores. Como Parquet lleva los nombres de columna incrustados en su cabecera, Snowflake empareja cada columna automáticamente sin importar mayúsculas o minúsculas.
+- **`ON_ERROR = 'ABORT_STATEMENT'`:** regla de calidad *fail-fast*; si una fila viene corrupta, preferimos detener la carga y enterarnos antes que meter datos a medias.
+
+**✓ CHECKPOINT 2:** la consulta final de verificación devuelve **`148,061` filas en `CITIES`** y **`219` filas en `COUNTRY_ANNOTATION`**, y `DESC TASK TASK_REFRESH_CITIES_ES` muestra `state = suspended` (cero consumo ocioso).
+
+---
+
+### Hito 3 · Copiar datos de Snowflake a S3 y encapsularlo en un Procedure (`sql/03_exportar_snowflake_a_s3.sql`)
+
+**Qué estás haciendo realmente:** cumplir el **Requisito 1 del taller** reutilizando exactamente el mismo Stage `@STG_S3_CITIES` en sentido inverso (*Snowflake → S3*), primero de forma directa con `COPY INTO` y después mediante un procedimiento parametrizable con captura de errores.
+
+```sql
+COPY INTO @STG_S3_CITIES/exports/cities_es.parquet
+FROM (
+    SELECT id, name, state_id, state_code, state_name,
+           country_id, country_code, country_name,
+           latitude, longitude, wikidataid
+    FROM CITIES
+    WHERE country_code = 'ES'
+    ORDER BY id
+)
+FILE_FORMAT = (FORMAT_NAME = 'FF_PARQUET')
+HEADER      = TRUE
+SINGLE      = TRUE
+OVERWRITE   = TRUE;
+```
+
+**Por qué cada opción al final importa:**
+- **`HEADER = TRUE`:** en Parquet, esta opción es **crítica**; si la omites, Snowflake exporta las columnas bautizadas como `_COL_0`, `_COL_1`, `_COL_2` en lugar de `ID`, `NAME`, `COUNTRY_CODE`.
+- **`SINGLE = TRUE`:** genera un único archivo limpio (`cities_es.parquet`) en vez de trocearlo en múltiples fragmentos con nombres aleatorios (`_0_0_0.snappy.parquet`). Funciona para descargas de hasta `5 GB`.
+- **`OVERWRITE = TRUE`:** permite re-ejecutar el taller sin error por archivo preexistente (y utiliza el permiso `s3:DeleteObject` de nuestra política R/W).
+
+El mismo script [`sql/03_exportar_snowflake_a_s3.sql`](../sql/03_exportar_snowflake_a_s3.sql) crea además `SP_EXPORT_CITIES_TO_S3(P_SOURCE_TABLE, P_COUNTRY_CODE, P_OUTPUT_FILE)` en **Snowflake SQL Scripting puro** (sin Python ni dependencias externas). Su bloque `EXCEPTION WHEN OTHER` registra cualquier fallo en `PIPELINE_ERROR_LOG` y ejecuta `RAISE` para que tanto la persona como el sistema de alertas del Capítulo 5 se enteren al instante.
+
+**✓ CHECKPOINT 3:** `LIST @STG_S3_CITIES/exports/` muestra `cities_es.parquet` y `cities_es_sample.csv` directamente en tu bucket S3 (y también los verás en la consola web de AWS S3 bajo `cities-workshop/exports/`).
+
+> [!NOTE]
+> ### `UNBOXED` · Key Takeaways — Capítulo 4: Ingesta y exportación bidireccional
+> - **Mismo Stage, dos direcciones:** `COPY INTO tabla FROM @STG` sube datos a Snowflake; `COPY INTO @STG FROM (SELECT ...)` los exporta a S3 sin duplicar configuraciones IAM.
+> - **Dos seguros obligatorios con Parquet:** `MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE` al cargar y `HEADER = TRUE` + `SINGLE = TRUE` al exportar.
+> - **Procedure ligero y auditable:** `SP_EXPORT_CITIES_TO_S3` sustituye cientos de líneas complejas por ~35 líneas de SQL estándar que dejan rastro automático en `PIPELINE_ERROR_LOG` cuando algo falla.
+
+---
+
+## Capítulo 5 · Parte 2 del taller: la torre de control y alertas por email (`sql/04` y `sql/05`)
+
+En el mundo real, un pipeline que falla en silencio es peor que uno que ni siquiera existe: nadie se entera hasta que un informe de dirección sale vacío tres días después. La segunda parte de [`taller/enunciado-practica-snowflake-2.md`](../taller/enunciado-practica-snowflake-2.md) exige exactamente resolver eso: **vigilar Snowpipes, Tasks y Procedures, y avisar automáticamente por email**.
+
+![Torre de Control de Alertas en Snowflake](../assets/diagrams/04-torre-control-alertas.svg)
+
+### 5.1 Abrir la línea telefónica: correo verificado y `NOTIFICATION INTEGRATION`
+
+Snowflake tiene un servicio nativo de envío de correos (`SYSTEM$SEND_EMAIL`), pero aplica una regla estricta anti-spam: **nunca enviará un correo a una dirección que no pertenezca a un usuario de tu cuenta y esté verificada manualmente en Snowsight**.
+
+Antes de ejecutar [`sql/04_sistema_alertas_email.sql`](../sql/04_sistema_alertas_email.sql):
+1. En Snowsight, abre tu perfil (esquina inferior izquierda) → **Profile → Email** y confirma que aparece el tic verde de correo verificado.
+2. Sustituye `<TU_EMAIL_VERIFICADO>` por esa dirección exacta y ejecuta la integración y su prueba de humo:
+
+```sql
+CREATE OR REPLACE NOTIFICATION INTEGRATION NI_EMAIL_ALERTS
+    TYPE               = EMAIL
+    ENABLED            = TRUE
+    ALLOWED_RECIPIENTS = ('<TU_EMAIL_VERIFICADO>');
+
+CALL SYSTEM$SEND_EMAIL(
+    'NI_EMAIL_ALERTS',
+    '<TU_EMAIL_VERIFICADO>',
+    '[Snowflake Lab] Prueba de conexion de alertas',
+    'La integracion NI_EMAIL_ALERTS funciona correctamente.'
+);
+```
+
+**Qué ocurre bajo el capó:** `NI_EMAIL_ALERTS` actúa como una **lista blanca oficial** gestionada por `ACCOUNTADMIN`. Aunque mañana un script mal configurado intente mandar correos a desconocidos, Snowflake bloquea cualquier destinatario fuera de `ALLOWED_RECIPIENTS`.
+
+**✓ CHECKPOINT 4A:** `SYSTEM$SEND_EMAIL` devuelve `TRUE` y recibes el mensaje de prueba en tu bandeja (revisa *Spam* la primera vez).
+
+---
+
+### 5.2 Por qué `INFORMATION_SCHEMA` vence a `ACCOUNT_USAGE` (y por qué los Procedures necesitan su propia caja negra)
+
+Snowflake guarda sus historiales internos en dos lugares que suelen confundirse:
+
+| Fuente de metadatos | Retención | Latencia de actualización | Cuándo usarla |
+| :--- | :---: | :---: | :--- |
+| **`INFORMATION_SCHEMA`** (`TASK_HISTORY`, `COPY_HISTORY`) | 7–14 días | **Tiempo real (`~0 s`)** | **Alertas operativas y pruebas en vivo** (ves un fallo segundos después de ocurrir). |
+| **`SNOWFLAKE.ACCOUNT_USAGE`** | 365 días | **45 min a 2 horas** | Auditorías históricas, informes mensuales y FinOps a largo plazo. |
+
+Si conectáramos nuestra alerta a `ACCOUNT_USAGE`, provocarías un error en clase y tendrías que esperar hasta dos horas para ver llegar el correo. Por eso nuestra vista unificada `V_PIPELINE_FAILURES` consulta **`INFORMATION_SCHEMA`** en una ventana móvil de 15 minutos (`DATEADD('minute', -15, CURRENT_TIMESTAMP())`).
+
+**Y aquí está el segundo detalle clave que suele pillar por sorpresa:**
+- Para **Tasks**, Snowflake expone automáticamente `INFORMATION_SCHEMA.TASK_HISTORY` (`state = 'FAILED'`).
+- Para **Snowpipes** (y cargas `COPY INTO`), expone `INFORMATION_SCHEMA.COPY_HISTORY` (`status IN ('LOAD_FAILED', 'PARTIALLY_LOADED')`).
+- Para **Stored Procedures**, **no existe una vista nativa exclusiva `PROCEDURE_HISTORY` de fallos con formato uniforme**. Por eso añadimos `PIPELINE_ERROR_LOG`: cuando `SP_EXPORT_CITIES_TO_S3` salta a su bloque `EXCEPTION WHEN OTHER`, actúa como la **caja negra de un avión** dejando registrado `component_type`, `component_name`, `error_message` y `notified = FALSE`.
+
+Con un único `UNION ALL`, [`sql/04_sistema_alertas_email.sql`](../sql/04_sistema_alertas_email.sql) junta los tres sensores en una sola vista (`V_PIPELINE_FAILURES`) que puedes consultar en cualquier momento con un simple `SELECT * FROM V_PIPELINE_FAILURES;`.
+
+---
+
+### 5.3 La alerta nativa (`CREATE ALERT`) y el seguro anti-spam
+
+Una **`ALERT`** en Snowflake funciona como un guardia de seguridad que se despierta cada `N` minutos, mira por una mirilla (`IF (EXISTS (...))`) y, **solo si ve humo**, ejecuta la acción (`THEN BEGIN ... END;`):
+
+```sql
+CREATE OR REPLACE ALERT ALERT_PIPELINE_FAILURES
+    WAREHOUSE = COMPUTE_WH
+    SCHEDULE  = '15 MINUTE'
+    IF (EXISTS (SELECT 1 FROM V_PIPELINE_FAILURES))
+    THEN
+    BEGIN
+        LET v_resumen VARCHAR;
+
+        SELECT LISTAGG(
+            '[' || component_type || '] ' || component_name ||
+            ' (' || TO_VARCHAR(error_ts) || '): ' || COALESCE(error_message, 'Sin detalle'),
+            CHR(10)
+        )
+        INTO :v_resumen
+        FROM V_PIPELINE_FAILURES;
+
+        CALL SYSTEM$SEND_EMAIL(
+            'NI_EMAIL_ALERTS',
+            '<TU_EMAIL_VERIFICADO>',
+            '[SNOWFLAKE ALERTA] Fallo detectado en pipeline CITIES',
+            'Se detectaron los siguientes fallos recientes:' || CHR(10) || CHR(10) || :v_resumen
+        );
+
+        UPDATE PIPELINE_ERROR_LOG
+        SET notified    = TRUE,
+            notified_at = CURRENT_TIMESTAMP()
+        WHERE notified = FALSE;
+    END;
+```
+
+Fíjate en **tres seguros de diseño** dentro de esas 25 líneas:
+1. **`LISTAGG(..., CHR(10))`:** si fallan tres procesos a la vez, agrupa todos los errores en **un solo correo ordenado** en lugar de bombardear tu bandeja con correos sueltos.
+2. **`UPDATE PIPELINE_ERROR_LOG SET notified = TRUE`:** este seguro anti-spam se ejecuta *después* del envío. Sin él, un mismo error de Procedure seguiría apareciendo en `V_PIPELINE_FAILURES` cada 15 minutos indefinidamente.
+3. **Estado inicial `SUSPENDED` + `EXECUTE ALERT`:** igual que las `TASK`, toda `ALERT` nace apagada para que no despierte tu `COMPUTE_WH` cada 15 minutos quemando créditos. Para probarla en clase no hace falta esperar ni activarla permanentemente: basta ejecutar `EXECUTE ALERT ALERT_PIPELINE_FAILURES;`.
+
+---
+
+### 5.4 Hito 5 · Pruebas controladas end-to-end y apagado de créditos (`sql/05_pruebas_verificacion.sql`)
+
+Ejecuta [`sql/05_pruebas_verificacion.sql`](../sql/05_pruebas_verificacion.sql) **bloque por bloque** (no uses *Run All*, ya que las pruebas 2 y 3 provocan errores a propósito):
+
+| Prueba | Qué provoca exactamente | Qué confirma el `✓ CHECKPOINT` |
+| :--- | :--- | :--- |
+| **Prueba 1 · Exportación OK** | `CALL SP_EXPORT_CITIES_TO_S3('CITIES', 'CO', 'cities_co.parquet')` | `LIST @STG_S3_CITIES/exports/` muestra `cities_co.parquet` subido a S3; `V_PIPELINE_FAILURES` sigue vacía. |
+| **Prueba 2 · Fallo de Procedure** | `CALL SP_EXPORT_CITIES_TO_S3('TABLA_QUE_NO_EXISTE', 'ES', ...)` | Falla con error controlado, aparece la fila en `PIPELINE_ERROR_LOG` (`notified = FALSE`), y al lanzar `EXECUTE ALERT` llega el correo y `notified` pasa a `TRUE`. |
+| **Prueba 3 · Fallo de Task** | `TASK_DEMO_FAIL` ejecuta `SELECT 1 / 0;` vía `EXECUTE TASK` | A los ~5 segundos `V_PIPELINE_FAILURES` muestra `[TASK] TASK_DEMO_FAIL: Division by zero`, y `EXECUTE ALERT` envía el segundo correo. |
+
+> [!WARNING]
+> **Higiene obligatoria al cerrar sesión en Snowsight:** ejecuta siempre el bloque final de `05_pruebas_verificacion.sql` (`DROP TASK TASK_DEMO_FAIL`, `ALTER TASK ... SUSPEND`, `ALTER ALERT ... SUSPEND` y `ALTER WAREHOUSE COMPUTE_WH SUSPEND`). Dejar una `ALERT` o `TASK` en `RESUME` cada 15 minutos en una cuenta académica de prueba despierta el Warehouse 96 veces al día sin que estés mirando.
+
+> [!NOTE]
+> ### `UNBOXED` · Key Takeaways — Capítulo 5: Torre de control y alertas por email
+> - **Verificación obligatoria del destinatario:** `NI_EMAIL_ALERTS` solo envía correos a direcciones previamente verificadas en tu perfil de Snowsight.
+> - **Tiempo real sin lag:** consultar `INFORMATION_SCHEMA` (`TASK_HISTORY` + `COPY_HISTORY`) junto a `PIPELINE_ERROR_LOG` en una vista única (`V_PIPELINE_FAILURES`) vigila las 3 piezas del enunciado sin esperar la latencia de `ACCOUNT_USAGE`.
+> - **Observabilidad segura y barata:** `LISTAGG` consolida el aviso, `UPDATE notified = TRUE` evita spam repetitivo y `EXECUTE ALERT` permite demostrar todo en vivo manteniendo la alerta en `SUSPENDED` al terminar.
+
+
