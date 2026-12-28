@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" width="960" height="390" role="img" aria-label="Comparativa visual de las 4 herramientas de automatización en Snowflake: Snowpipe, Stream, Task y Stored Procedure">
+  <defs>
+    <marker id="arrSlate3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <!-- Outer card safe for GitHub Light & Dark -->
+  <rect x="4" y="4" width="952" height="382" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+
+  <!-- Header -->
+  <rect x="4" y="4" width="952" height="46" rx="14" fill="#0F1E36"/>
+  <rect x="4" y="34" width="952" height="16" fill="#0F1E36"/>
+  <text x="26" y="32" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">CAJA DE HERRAMIENTAS DE AUTOMATIZACIÓN EN SNOWFLAKE · QUIÉN DISPARA QUÉ</text>
+
+  <!-- Card 1: Snowpipe -->
+  <rect x="24" y="70" width="212" height="236" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+  <rect x="24" y="70" width="212" height="34" rx="10" fill="#0284C7"/>
+  <rect x="24" y="92" width="212" height="12" fill="#0284C7"/>
+  <text x="130" y="92" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">1. SNOWPIPE</text>
+  <text x="130" y="122" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#0369A1">PIPE_CITIES_PARQUET</text>
+  <line x1="38" y1="132" x2="222" y2="132" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="38" y="150" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Analogía:</text>
+  <text x="38" y="165" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Buzón con sensor automático</text>
+  <text x="38" y="187" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Qué necesita:</text>
+  <text x="38" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Stage + evento SQS de S3</text>
+  <text x="38" y="224" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Qué entrega:</text>
+  <text x="38" y="239" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Filas nuevas en CITIES sin WH</text>
+  <rect x="38" y="262" width="184" height="30" rx="6" fill="#E0F2FE"/>
+  <text x="130" y="281" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#0369A1">Disparador: archivo nuevo en S3</text>
+
+  <!-- Card 2: Stream -->
+  <rect x="258" y="70" width="212" height="236" rx="10" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2"/>
+  <rect x="258" y="70" width="212" height="34" rx="10" fill="#7C3AED"/>
+  <rect x="258" y="92" width="212" height="12" fill="#7C3AED"/>
+  <text x="364" y="92" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">2. STREAM (CDC)</text>
+  <text x="364" y="122" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#6D28D9">STREAM_CITIES_NEW</text>
+  <line x1="272" y1="132" x2="456" y2="132" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="272" y="150" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Analogía:</text>
+  <text x="272" y="165" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Marcapáginas de cambios nuevos</text>
+  <text x="272" y="187" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Qué necesita:</text>
+  <text x="272" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Tabla vigilada (CITIES)</text>
+  <text x="272" y="224" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Qué entrega:</text>
+  <text x="272" y="239" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Solo el delta nuevo (no lee todo)</text>
+  <rect x="272" y="262" width="184" height="30" rx="6" fill="#F3E8FF"/>
+  <text x="364" y="281" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#6D28D9">Estado: STREAM_HAS_DATA()</text>
+
+  <!-- Card 3: Task -->
+  <rect x="492" y="70" width="212" height="236" rx="10" fill="#FFFFFF" stroke="#D97706" stroke-width="2"/>
+  <rect x="492" y="70" width="212" height="34" rx="10" fill="#D97706"/>
+  <rect x="492" y="92" width="212" height="12" fill="#D97706"/>
+  <text x="598" y="92" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">3. TASK</text>
+  <text x="598" y="122" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#B45309">TASK_REFRESH_CITIES_ES</text>
+  <line x1="506" y1="132" x2="690" y2="132" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="506" y="150" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Analogía:</text>
+  <text x="506" y="165" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Despertador que ejecuta SQL</text>
+  <text x="506" y="187" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Qué necesita:</text>
+  <text x="506" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Warehouse + SCHEDULE / WHEN</text>
+  <text x="506" y="224" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Qué entrega:</text>
+  <text x="506" y="239" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">T_CITIES_ES actualizada sola</text>
+  <rect x="506" y="262" width="184" height="30" rx="6" fill="#FEF3C7"/>
+  <text x="598" y="281" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#92400E">Nace siempre en SUSPENDED</text>
+
+  <!-- Card 4: Stored Procedure -->
+  <rect x="726" y="70" width="210" height="236" rx="10" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+  <rect x="726" y="70" width="210" height="34" rx="10" fill="#059669"/>
+  <rect x="726" y="92" width="210" height="12" fill="#059669"/>
+  <text x="831" y="92" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">4. PROCEDURE</text>
+  <text x="831" y="122" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#047857">SP_EXPORT_CITIES_TO_S3</text>
+  <line x1="740" y1="132" x2="922" y2="132" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="740" y="150" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Analogía:</text>
+  <text x="740" y="165" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Receta reutilizable con try/catch</text>
+  <text x="740" y="187" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Qué necesita:</text>
+  <text x="740" y="202" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Parámetros + CALL manual/Task</text>
+  <text x="740" y="224" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0F172A">Qué entrega:</text>
+  <text x="740" y="239" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Export a S3 + registro si falla</text>
+  <rect x="740" y="262" width="182" height="30" rx="6" fill="#D1FAE5"/>
+  <text x="831" y="281" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#047857">Captura: EXCEPTION WHEN OTHER</text>
+
+  <!-- Flow arrows between cards -->
+  <line x1="236" y1="188" x2="254" y2="188" stroke="#475569" stroke-width="2.2" marker-end="url(#arrSlate3)"/>
+  <line x1="470" y1="188" x2="488" y2="188" stroke="#475569" stroke-width="2.2" marker-end="url(#arrSlate3)"/>
+  <line x1="704" y1="188" x2="722" y2="188" stroke="#475569" stroke-width="2.2" marker-end="url(#arrSlate3)"/>
+
+  <!-- Bottom summary bar -->
+  <rect x="24" y="322" width="912" height="50" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <text x="480" y="343" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0F172A">Regla de oro para no confundirlas:</text>
+  <text x="480" y="361" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#475569">Snowpipe trae archivos externos · Stream recuerda qué cambió · Task decide cuándo correr · Procedure encapsula lógica con parámetros y errores.</text>
+</svg>
