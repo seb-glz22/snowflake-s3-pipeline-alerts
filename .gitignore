@@ -1,0 +1,26 @@
+# Entornos Python y cachés locales
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Credenciales y archivos locales sensibles (NUNCA versionar claves reales)
+.env
+*.env
+*.pem
+*.p8
+*.key
+*credentials*.json
+*secrets*.json
+
+# Archivos CSV crudos locales (el repositorio versiona únicamente data/*.parquet)
+*.csv
+!data/*.parquet
+
+# Archivos del sistema operativo y temporales
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.log
