@@ -1,5 +1,8 @@
 # Snowflake ↔ AWS S3 Pipeline & Email Alerts (`cities`)
 
+[![Enunciado del Taller](https://img.shields.io/badge/Taller-Pr%C3%A1ctica%20Snowflake%202-0284C7?style=flat-square&labelColor=0F1E36)](taller/enunciado-practica-snowflake-2.md)
+[![Documentación Zero-Black-Box](https://img.shields.io/badge/Documentaci%C3%B3n%20(ES)-Zero--Black--Box-6D28D9?style=flat-square&labelColor=0F1E36)](papers/documentacion-zero-black-box.md)
+
 Proyecto práctico y simplificado de **ingeniería de datos en la nube con Snowflake y Amazon S3** basado en el dataset global de ciudades (`cities.parquet` · `148,061` filas y `country_annotation.parquet` · `219` filas).
 
 Resuelve de forma directa y reproducible —tanto para una persona en **Snowsight** como para un agente de IA— los objetivos del taller universitario del Módulo 2 (*Bases de datos de nueva generación*):
@@ -16,6 +19,10 @@ Resuelve de forma directa y reproducible —tanto para una persona en **Snowsigh
 .
 ├── README.md
 ├── .gitignore
+├── taller/
+│   └── enunciado-practica-snowflake-2.md          # Transcripción estructurada del enunciado oficial
+├── assets/
+│   └── diagrams/                                  # Diagramas SVG compatibles con GitHub Light y Dark
 ├── data/
 │   ├── cities.parquet                             # 148,061 filas · 11 cols · 5.70 MiB (Snappy)
 │   └── country_annotation.parquet                 # 219 filas · 4 cols · 8.22 KiB (Snappy)
@@ -29,8 +36,9 @@ Resuelve de forma directa y reproducible —tanto para una persona en **Snowsigh
 │   ├── 03_exportar_snowflake_a_s3.sql             # Copia Snowflake -> S3 (Parquet/CSV) + Procedure SQL
 │   ├── 04_sistema_alertas_email.sql               # Notification Integration + Vista unificada + CREATE ALERT
 │   └── 05_pruebas_verificacion.sql                # Pruebas end-to-end y pausa de costes (SUSPEND)
-├── papers/                                        # Documentación Zero-Black-Box (en preparación)
-└── docs/                                          # Guía Interactiva Web para GitHub Pages (en preparación)
+├── papers/
+│   └── documentacion-zero-black-box.md            # Documentación Zero-Black-Box (en redacción por capítulos)
+└── docs/                                          # Guía Interactiva Web para GitHub Pages (pendiente)
 ```
 
 ---
