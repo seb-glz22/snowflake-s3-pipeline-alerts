@@ -37,7 +37,7 @@ Resuelve de forma directa y reproducible —tanto para una persona en **Snowsigh
 │   ├── 04_sistema_alertas_email.sql               # Notification Integration + Vista unificada + CREATE ALERT
 │   └── 05_pruebas_verificacion.sql                # Pruebas end-to-end y pausa de costes (SUSPEND)
 ├── papers/
-│   └── documentacion-zero-black-box.md            # Documentación Zero-Black-Box (en redacción por capítulos)
+│   └── documentacion-zero-black-box.md            # Documentación Zero-Black-Box completa (8 capítulos + 5 SVG)
 └── docs/                                          # Guía Interactiva Web para GitHub Pages (pendiente)
 ```
 

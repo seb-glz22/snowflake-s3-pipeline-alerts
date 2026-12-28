@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-label="Evolución arquitectónica: Modelo Simplificado de Taller versus Arquitectura de Producción con Storage Integration y Mínimo Privilegio">
+  <defs>
+    <marker id="arrNavy5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F1E36"/>
+    </marker>
+  </defs>
+
+  <!-- Outer card safe for GitHub Light & Dark -->
+  <rect x="4" y="4" width="952" height="392" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+
+  <!-- Header -->
+  <rect x="4" y="4" width="952" height="46" rx="14" fill="#0F1E36"/>
+  <rect x="4" y="34" width="952" height="16" fill="#0F1E36"/>
+  <text x="26" y="32" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">EVOLUCIÓN A PRODUCCIÓN · DEL ATAJO DE TALLER AL ESTÁNDAR DE MÍNIMO PRIVILEGIO</text>
+
+  <!-- Left Panel: Workshop Model -->
+  <rect x="24" y="68" width="420" height="256" rx="10" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+  <rect x="24" y="68" width="420" height="34" rx="10" fill="#D97706"/>
+  <rect x="24" y="90" width="420" height="12" fill="#D97706"/>
+  <text x="234" y="90" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">MODELO TALLER (ESTE REPO · APRENDIZAJE)</text>
+
+  <rect x="40" y="114" width="388" height="42" rx="7" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.4"/>
+  <text x="52" y="131" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#92400E">1. Credenciales: 1 Usuario IAM + Access Keys estáticas</text>
+  <text x="52" y="148" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#475569">Rápido para desbloquear Snowsight, pero requiere rotación manual.</text>
+
+  <rect x="40" y="164" width="388" height="42" rx="7" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.4"/>
+  <text x="52" y="181" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#92400E">2. Permisos: 1 Política R/W + 1 Stage (@STG_S3_CITIES)</text>
+  <text x="52" y="198" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#475569">Lee input/ y escribe exports/ desde el mismo muelle.</text>
+
+  <rect x="40" y="214" width="388" height="42" rx="7" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.4"/>
+  <text x="52" y="231" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#92400E">3. Gobierno: Rol ACCOUNTADMIN + SQL simple</text>
+  <text x="52" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#475569">Mínima fricción académica para centrarse en el flujo de datos.</text>
+
+  <rect x="40" y="266" width="388" height="44" rx="7" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.2"/>
+  <text x="234" y="284" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#92400E">Objetivo: velocidad de comprensión y reproducibilidad</text>
+  <text x="234" y="300" text-anchor="middle" font-family="Consolas, monospace" font-size="10" fill="#78350F">Riesgo: claves fijas y radio de impacto compartido (R/W)</text>
+
+  <!-- Center Transition Arrow -->
+  <line x1="452" y1="196" x2="504" y2="196" stroke="#0F1E36" stroke-width="3.2" marker-end="url(#arrNavy5)"/>
+  <rect x="450" y="162" width="60" height="22" rx="5" fill="#0F1E36"/>
+  <text x="480" y="177" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="700" fill="#FFFFFF">PROD</text>
+
+  <!-- Right Panel: Production Model -->
+  <rect x="516" y="68" width="420" height="256" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+  <rect x="516" y="68" width="420" height="34" rx="10" fill="#059669"/>
+  <rect x="516" y="90" width="420" height="12" fill="#059669"/>
+  <text x="726" y="90" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">MODELO PRODUCCIÓN (MÍNIMO PRIVILEGIO)</text>
+
+  <rect x="532" y="114" width="388" height="42" rx="7" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.4"/>
+  <text x="544" y="131" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#047857">1. Sin claves: STORAGE INTEGRATION + IAM Role (STS)</text>
+  <text x="544" y="148" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Tokens efímeros validados por Trust Policy + ExternalId.</text>
+
+  <rect x="532" y="164" width="388" height="42" rx="7" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.4"/>
+  <text x="544" y="181" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#047857">2. Separación estricta: 2 Políticas y 2 Stages (RO vs RW)</text>
+  <text x="544" y="198" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Ingesta solo lee input/ (RO); exportación solo escribe exports/ (RW).</text>
+
+  <rect x="532" y="214" width="388" height="42" rx="7" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.4"/>
+  <text x="544" y="231" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#047857">3. RBAC + Cifrado + Calidad: Rol dedicado, KMS y SHA-256</text>
+  <text x="544" y="248" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" fill="#334155">Nunca ACCOUNTADMIN; SSE-KMS + control de schema drift/duplicados.</text>
+
+  <rect x="532" y="266" width="388" height="44" rx="7" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+  <text x="726" y="284" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#065F46">Objetivo: cero secretos filtrables y auditoría corporativa</text>
+  <text x="726" y="300" text-anchor="middle" font-family="Consolas, monospace" font-size="10" fill="#047857">Plantilla lista: aws/production-reference/trust-policy...</text>
+
+  <!-- Bottom note strip -->
+  <rect x="24" y="338" width="912" height="44" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <text x="480" y="357" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#0F172A">El SQL de negocio (COPY INTO, Views, Pipes, Streams, Tasks y Alerts) apenas cambia entre ambos mundos:</text>
+  <text x="480" y="373" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#475569">Solo cambias la cerradura del Stage (CREDENTIALS → STORAGE_INTEGRATION) y divides los permisos en dos muelles.</text>
+</svg>

@@ -356,4 +356,107 @@ Ejecuta [`sql/05_pruebas_verificacion.sql`](../sql/05_pruebas_verificacion.sql) 
 > - **Tiempo real sin lag:** consultar `INFORMATION_SCHEMA` (`TASK_HISTORY` + `COPY_HISTORY`) junto a `PIPELINE_ERROR_LOG` en una vista única (`V_PIPELINE_FAILURES`) vigila las 3 piezas del enunciado sin esperar la latencia de `ACCOUNT_USAGE`.
 > - **Observabilidad segura y barata:** `LISTAGG` consolida el aviso, `UPDATE notified = TRUE` evita spam repetitivo y `EXECUTE ALERT` permite demostrar todo en vivo manteniendo la alerta en `SUSPENDED` al terminar.
 
+---
+
+## Capítulo 6 · Primeros auxilios: errores reales traducidos a lenguaje humano
+
+Aunque ya conozcas el nombre de cada herramienta de AWS y Snowflake, nadie nace con cinco años de cicatrices depurando fallos de nube. Cuando Snowsight devuelve un mensaje seco como `Access Denied` o `Invalid ExternalId`, suele esconder una causa física muy concreta. Esta guía traduce los **8 atascos reales** más frecuentes de este taller a español claro y a su solución en 1 minuto.
+
+### 6.1 Diagnóstico rápido de los 8 fallos reales del taller
+
+| Qué ves en pantalla | Qué está pasando realmente (en español claro) | Cómo arreglarlo en 1 minuto |
+| :--- | :--- | :--- |
+| `Error assuming AWS_ROLE` o fallo con `ExternalId` *(al usar `STORAGE INTEGRATION`)* | **El «santo y seña» en la puerta de AWS no coincide.** Cuando creas una `STORAGE INTEGRATION`, Snowflake inventa un usuario interno (`STORAGE_AWS_IAM_USER_ARN`) y un código secreto (`STORAGE_AWS_EXTERNAL_ID`) para avisarle a AWS que quien toca la puerta es realmente tu cuenta de Snowflake. Si ejecutas `CREATE OR REPLACE STORAGE INTEGRATION` otra vez, **Snowflake regenera ese código**, y AWS deja de reconocerlo. | Ejecuta `DESC STORAGE INTEGRATION SI_S3_CITIES;`, copia de nuevo los valores exactos de `STORAGE_AWS_IAM_USER_ARN` y `STORAGE_AWS_EXTERNAL_ID` y pégalos en la *Trust Policy* de tu rol en AWS IAM. |
+| `Access Denied` al ejecutar `LIST @STG_S3_CITIES/input/` | **Tienes llave para tocar archivos, pero no permiso para mirar el escaparate del bucket.** O bien te faltó el Bloque 1 de [`pol-s3-snowflake-rw.json`](../aws/pol-s3-snowflake-rw.json) (`arn:aws:s3:::<bucket>` **sin** `/*` con `s3:ListBucket` + `s3:GetBucketLocation`), o el texto del prefijo en `Condition` (`cities-workshop/*`) tiene una mayúscula o un espacio distinto al de tu carpeta real en S3. | Compara carácter por carácter el nombre del bucket y el prefijo entre la URL del Stage y tu política IAM. Recuerda: en S3, `cities-workshop` y `Cities-Workshop` son dos rutas distintas. |
+| `LIST` y `COPY INTO tabla` funcionan, pero `COPY INTO @STG_S3_CITIES/exports/...` da `Access Denied` | **Tu pase de aduana solo permite sacar mercancía, no depositarla.** El Bloque 2 de la política tiene `s3:GetObject`, pero le falta `s3:PutObject` (para subir el archivo exportado) o `s3:DeleteObject` (necesario cuando usas `OVERWRITE = TRUE` sobre un archivo que ya existía). | Asegúrate de que el Bloque 2 de [`aws/pol-s3-snowflake-rw.json`](../aws/pol-s3-snowflake-rw.json) incluye `s3:PutObject` y `s3:DeleteObject` sobre `arn:aws:s3:::<TU-BUCKET-S3>/cities-workshop/*`. |
+| `Email address ... must be verified` o `Recipient not allowed` al llamar `SYSTEM$SEND_EMAIL` | **El portero anti-spam de Snowflake bloqueó el envío.** Snowflake jamás envía correos a direcciones que no hayan confirmado su propiedad dentro de la propia cuenta, ni a correos que no figuren en la lista blanca `ALLOWED_RECIPIENTS` de `NI_EMAIL_ALERTS`. | En Snowsight ve a tu perfil → **Email → Verify** (haz clic en el enlace que llega a tu bandeja). Luego recrea `NI_EMAIL_ALERTS` escribiendo ese correo exactamente igual (sin espacios ni mayúsculas distintas). |
+| Creaste `TASK_REFRESH_CITIES_ES` o `ALERT_PIPELINE_FAILURES`, esperaste 15 minutos y **no pasó nada** | **No está roto: Snowflake las apaga al nacer para proteger tu tarjeta.** Por diseño, toda `TASK` y toda `ALERT` se crean en estado `SUSPENDED`. Si no las enciendes ni las lanzas manualmente, jamás se disparan. | Para probar en vivo sin esperar el reloj, lanza `EXECUTE TASK ...;` o `EXECUTE ALERT ALERT_PIPELINE_FAILURES;`. Si quieres programación automática, ejecuta `ALTER ... RESUME;` (y recuerda pausar con `SUSPEND` al cerrar). |
+| El `.parquet` exportado a S3 aparece con columnas `_COL_0`, `_COL_1`, `_COL_2` | **Mandaste cajas sin etiqueta.** En `COPY INTO @stage` con formato Parquet, si omites `HEADER = TRUE`, Snowflake guarda los valores pero descarta los nombres de las columnas y las numera automáticamente. | Incluye siempre `HEADER = TRUE` (y `SINGLE = TRUE` si quieres un solo archivo limpio) en tu sentencia de exportación de [`sql/03_exportar_snowflake_a_s3.sql`](../sql/03_exportar_snowflake_a_s3.sql). |
+| `SYSTEM$STREAM_HAS_DATA('STREAM_CITIES_NEW')` siempre devuelve `TRUE` aunque la Task ya corrió | **El marcapáginas nunca avanzó de página.** Es un despiste muy común en clase: un Stream solo avanza su *offset* cuando una sentencia DML (`INSERT`, `MERGE`, `DELETE`) lee **directamente desde el Stream** (`FROM STREAM_CITIES_NEW`). Si la Task lee desde la tabla base (`FROM CITIES`), las filas siguen pendientes en el Stream eternamente. | Comprueba que el `INSERT INTO T_CITIES_ES SELECT ...` dentro de tu Task apunta a `FROM STREAM_CITIES_NEW` (como en [`sql/02_ingesta_y_objetos_base.sql`](../sql/02_ingesta_y_objetos_base.sql)) y no a `FROM CITIES`. |
+| Al convertir `cities.csv` a Parquet desaparecen 48 códigos de país (`NULL`) | **El falso nulo de Namibia.** El código ISO-2 de Namibia es `'NA'`, y por defecto herramientas como `pandas.read_csv()` interpretan cualquier texto `'NA'` como dato faltante (`NaN`/`NULL`). | Al convertir CSVs geográficos con `pandas`, pasa siempre `keep_default_na=False, na_values=[""]`. En los `.parquet` incluidos en [`data/`](../data/) esto ya viene corregido (`48` filas de `'NA'` intactas). |
+
+### 6.2 Semáforo de criterio práctico: dónde invertir tu energía
+
+| Nivel | Qué entra aquí | Por qué importa |
+| :---: | :--- | :--- |
+| 🔴 **Innegociable** | Nunca subir `AWS_KEY_ID`/`AWS_SECRET_KEY` ni correos personales a Git; pausar (`SUSPEND`) Tasks, Alerts y Warehouse al terminar; verificar los dos `Statement` en IAM. | Evita filtraciones de cuenta AWS, facturas sorpresa de créditos y el 80% de bloqueos del taller. |
+| 🟡 **Conviene saber** | Diferencia de latencia entre `INFORMATION_SCHEMA` y `ACCOUNT_USAGE`; `HEADER = TRUE` en Parquet; no envolver `country_code` en `UPPER()` al filtrar; `notified = TRUE` contra spam. | Te diferencia de quien solo copia SQL: sabes explicar al profesor o en entrevista *por qué* el diseño funciona así. |
+| 🟢 **Delegable al script** | Sintaxis exacta de `CREATE FILE FORMAT`, formato de fecha de `DATEADD`, construcción del `LISTAGG` o conversión CSV → Parquet. | Ya está probado y listo en [`sql/`](../sql/); lo reutilizas o dejas que un agente lo ejecute mientras tú auditas los checkpoints. |
+
+> [!NOTE]
+> ### `UNBOXED` · Key Takeaways — Capítulo 6: Primeros auxilios
+> - **Casi todos los `Access Denied` de S3 tienen firma clara:** si falla `LIST`, mira el Bloque 1 (bucket sin `/*` y `Condition`); si falla exportar, mira `s3:PutObject`/`s3:DeleteObject` en el Bloque 2.
+> - **Tres silencios típicos de Snowflake que confunden a cualquiera:** correo sin verificar en Snowsight, `TASK`/`ALERT` nacidas en `SUSPENDED` y Streams cuyo marcapáginas no avanza si lees la tabla base.
+> - **Regla FinOps de oro:** el bloque final de `SUSPEND` en [`sql/05_pruebas_verificacion.sql`](../sql/05_pruebas_verificacion.sql) no es opcional — es el interruptor que protege tus créditos.
+
+---
+
+## Capítulo 7 · Buenas prácticas de producción y oportunidades de negocio
+
+En este repositorio simplificamos la arquitectura a propósito (1 usuario IAM, 1 política R/W, claves temporales y rol `ACCOUNTADMIN`) para aprender el circuito completo sin fricción. En una empresa real —o en una defensa ante profesores y evaluadores técnicos— lo más valioso es **saber exactamente qué cambiarías mañana para pasar esto a producción y qué valor de negocio desbloquea**.
+
+### 7.1 Del atajo de taller a una arquitectura lista para producción
+
+![Evolución de Modelo de Taller a Producción](../assets/diagrams/05-taller-vs-produccion.svg)
+
+| Dimensión | Atajo en este taller | Estándar obligatorio en producción | Riesgo real que elimina |
+| :--- | :--- | :--- | :--- |
+| **Autenticación AWS ↔ Snowflake** | Claves estáticas (`AWS_KEY_ID` / `AWS_SECRET_KEY`) en el Stage. | **`STORAGE INTEGRATION` + `IAM Role` + `sts:ExternalId`** (plantilla lista en [`aws/production-reference/trust-policy-storage-integration.json`](../aws/production-reference/trust-policy-storage-integration.json)). | Cero credenciales permanentes que puedan filtrarse en capturas, historiales de consultas o repositorios; AWS emite tokens temporales vía STS. |
+| **Principio de Mínimo Privilegio en S3** | 1 política R/W + 1 único Stage (`@STG_S3_CITIES`). | **2 políticas y 2 Stages separados:** `STG_S3_INGEST_RO` (`ListBucket` + `GetObject` solo en `input/*`) y `STG_S3_EXPORT_RW` (`PutObject` solo en `exports/*`). | Un fallo o script mal escrito durante la ingesta jamás puede sobrescribir o borrar los datos crudos históricos. |
+| **Gobierno RBAC en Snowflake** | Todo ejecutado con `ACCOUNTADMIN`. | **Rol funcional dedicado** (`CITIES_PIPELINE_ROLE`) con permisos mínimos (`USAGE` en Warehouse/DB/Schema, `EXECUTE TASK`, `EXECUTE ALERT`). | Evita que un error humano o un agente automatizado pueda modificar usuarios, facturación o políticas de toda la cuenta. |
+| **Cifrado y Calidad de Salida** | Parquet Snappy + validación básica en SQL. | **SSE-KMS** en el bucket S3 (`kms:Decrypt` / `kms:GenerateDataKey`) + validación de contrato de columnas (*schema drift*) y huella `SHA-256` antes de publicar archivos hacia terceros. | Garantiza cumplimiento normativo y evita entregar ficheros duplicados o con columnas rotas a clientes externos. |
+
+### 7.2 Oportunidades de negocio reales con este mismo patrón
+
+Aunque el taller use un catálogo de ciudades, el patrón **Amazon S3 ↔ Snowflake en Parquet + Observabilidad por Alertas** es el esqueleto de casos de negocio de alto impacto:
+
+1. **Entrega automatizada de datos a socios, reguladores o ERPs (*Outbound Data Feeds*):** muchas empresas calculan cierres diarios en Snowflake (riesgo, inventario, conciliación financiera) y depositan el resultado en un bucket S3 compartido en Parquet/CSV mediante un `COPY INTO @stage` encapsulado en Procedure + Task. Con `V_PIPELINE_FAILURES`, el equipo sabe en minutos si el envío de las 06:00 falló antes de que llame el cliente.
+2. **Eliminación de costes de copia con *Zero-Copy Data Sharing*:** cuando el socio o departamento destino también opera en Snowflake, el siguiente salto de valor es **no exportar archivos a S3 en absoluto**, sino compartir una `SECURE VIEW` en tiempo real sin duplicar gigabytes ni pagar costes de transferencia (*cloud egress*).
+3. **FinOps proactivo (alertas de consumo antes de la factura):** el mismo binomio `NOTIFICATION INTEGRATION` + `CREATE ALERT` (complementado con *Resource Monitors*) permite avisar por email cuando un Warehouse supera un umbral diario de créditos o cuando una consulta lleva más de `X` minutos bloqueada, protegiendo el presupuesto del equipo de datos.
+4. **Trazabilidad y auditoría para sectores regulados:** combinar una bitácora estructurada (`PIPELINE_ERROR_LOG`) con la retención anual de `SNOWFLAKE.ACCOUNT_USAGE` convierte un pipeline académico en un proceso auditable donde queda evidencia exacta de qué se exportó, quién lo ejecutó y qué incidencias fueron atendidas.
+
+> [!NOTE]
+> ### `UNBOXED` · Key Takeaways — Capítulo 7: Producción y negocio
+> - **El código de negocio apenas cambia al pasar a producción:** sustituyes `CREDENTIALS` por `STORAGE_INTEGRATION`, separas el Stage en lectura (`RO`) vs. escritura (`RW`) y cambias `ACCOUNTADMIN` por un rol dedicado.
+> - **Mínimo privilegio es un cinturón de seguridad, no burocracia:** separa el permiso de leer el histórico del permiso de escribir salidas para acotar el radio de daño ante cualquier fallo.
+> - **Mismo patrón, alto impacto empresarial:** esta arquitectura resuelve entregas diarias a clientes/BI, alertas FinOps de costes y trazabilidad auditable sin añadir servidores externos.
+
+---
+
+## Capítulo 8 · Glosario bilingüe (Aprendizaje/Negocio ↔ Tecnología)
+
+| Término técnico | Traducción clara en el contexto de este proyecto |
+| :--- | :--- |
+| **`ACCOUNT_USAGE`** | Archivo histórico de Snowflake (guarda 365 días de actividad, pero tarda de 45 min a 2 horas en actualizarse). |
+| **`ALERT`** | Guardia automático de Snowflake que evalúa una condición (`IF EXISTS`) cada cierto tiempo y ejecuta una acción (como enviar email) solo si detecta un fallo. |
+| **`ARN`** *(Amazon Resource Name)* | Dirección única e inequívoca de cualquier recurso en AWS (un bucket S3, una carpeta `/*` o un rol IAM). |
+| **`CLUSTER BY`** | Ordenación física interna de las micro-particiones de una tabla por una columna clave (`country_code`) para acelerar filtros. |
+| **`COPY INTO`** | Comando bidireccional de carga/descarga masiva: `COPY INTO tabla FROM @stage` ingesta; `COPY INTO @stage FROM (...)` exporta a S3. |
+| **`External Stage`** | Puntero nombrado dentro de Snowflake (`@STG_S3_CITIES`) que enlaza directamente con una ruta de un bucket S3 externo. |
+| **`ExternalId`** | Código secreto generado por Snowflake al crear una `STORAGE INTEGRATION` para demostrar a AWS que la solicitud `sts:AssumeRole` es legítima. |
+| **`File Format`** | Plantilla reutilizable (`FF_PARQUET`, `FF_CSV_EXPORT`) que define cómo leer o escribir archivos (tipo, compresión, separadores). |
+| **`IAM Policy` / `Role` / `User`** | En AWS: la **Política** es el documento JSON de permisos; el **Usuario** es una identidad con claves fijas (atajo de taller); el **Rol** es una identidad sin claves fijas asumida temporalmente (producción). |
+| **`Implicit Deny`** | Regla base de AWS IAM: todo lo que no está explícitamente permitido en una política queda bloqueado automáticamente. |
+| **`INFORMATION_SCHEMA`** | Vistas de metadatos en tiempo real (`~0` latencia) sobre Tasks, copias y alertas recientes; ideal para alertas inmediatas. |
+| **`Micro-partition Pruning`** | Capacidad de Snowflake de saltarse bloques enteros de datos que no cumplen tu `WHERE`, ahorrando tiempo y créditos (se rompe si aplicas `UPPER()` a la columna clusterizada). |
+| **`Notification Integration`** | Canal autorizado de Snowflake (`NI_EMAIL_ALERTS`) con lista blanca de correos verificados para usar `SYSTEM$SEND_EMAIL`. |
+| **`Parquet` (`Snappy`)** | Formato columnar comprimido que guarda los nombres y tipos de columna dentro del archivo; en `cities` redujo el peso un `-55%` frente a CSV. |
+| **`Snowpipe`** | Servicio *serverless* que ingesta automáticamente en una tabla cada archivo nuevo depositado en S3 al recibir un evento SQS. |
+| **`Storage Integration`** | Objeto gobernado de Snowflake que conecta con S3 mediante un `IAM Role` sin almacenar claves AWS secretas en los scripts. |
+| **`Stored Procedure`** | Rutina reutilizable parametrizable (`SP_EXPORT_CITIES_TO_S3`) capaz de ejecutar SQL dinámico y capturar errores con `EXCEPTION WHEN OTHER`. |
+| **`Stream` (CDC)** | Marcapáginas sobre una tabla (`STREAM_CITIES_NEW`) que registra únicamente las filas nuevas o modificadas pendientes de procesar. |
+| **`Task`** | Planificador nativo de Snowflake que ejecuta SQL por reloj (`SCHEDULE`) o condición (`WHEN SYSTEM$STREAM_HAS_DATA`); nace siempre `SUSPENDED`. |
+| **`Transient Table`** | Tabla física sin *Fail-safe* ni *Time Travel* prolongado; ideal para resultados intermedios fáciles de regenerar a menor coste. |
+| **`Virtual Warehouse`** | Motor de cómputo elástico (`COMPUTE_WH`) independiente del almacenamiento; solo cobra créditos mientras está activo. |
+| **`Zero-Copy Clone`** | Copia instantánea de una tabla (`CLONE`) creada por metadatos que no duplica almacenamiento mientras no cambies filas. |
+
+---
+
+<p align="center">
+  <a href="../README.md">← Resumen Ejecutivo (README)</a> ·
+  <a href="../taller/enunciado-practica-snowflake-2.md">Enunciado del Taller</a> ·
+  <strong>Documentación Zero-Black-Box (ES)</strong>
+</p>
+
+
 
